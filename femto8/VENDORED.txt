@@ -1,0 +1,1 @@
+femto8 d83bab199a8dafb6c00aa8ecd16d2b50e7d5c562 (2026-10-21), https://github.com/benbaker76/femto8: src/, LICENSE, README.md. Changes for Enaga are marked ENAGA.

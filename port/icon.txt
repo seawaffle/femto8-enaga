@@ -1,0 +1,17 @@
+# PICO-8 for Enaga: a cartridge
+................
+..FFFFFFFFFFF...
+..FFFFFFFFFFFF..
+..FF........FFF.
+..FF.A.A.A..FFF.
+..FF........FFF.
+..FF.6.6.6..FFF.
+..FF........FFF.
+..FFFFFFFFFFFFF.
+..FFFFFFFFFFFFF.
+..FFF.......FFF.
+..FFF.888.C.FFF.
+..FFF.888.C.FFF.
+..FFF.......FFF.
+..FFFFFFFFFFFFF.
+................
