@@ -7,7 +7,7 @@ an app for [Enaga](https://github.com/seawaffle/enaga) on the Sonicware SmplTrek
 from the SD card and played on the 128 x 128 OLED, 16 colours as 16 greys, with sound.
 
 **[How to use it](docs/guide.md)**: installing, adding carts, the controls, saved games, recording, and what differs
-from PICO-8. The rest of this page is for building femto8 and working on it.
+from PICO-8. **[Download the latest release](https://github.com/seawaffle/femto8-enaga/releases/latest)**. The rest of this page is for building femto8 and working on it.
 
 **Status:** runs on the SmplTrek emulator (smpltrek-re); not yet tried on a unit. On the emulated 372 MHz C6748,
 Celeste runs at its 30 frames a second using about 20% of the processor, and the heaviest cart tried (Desert

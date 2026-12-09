@@ -20,21 +20,27 @@ femto8 has only been run on the SmplTrek emulator so far, not on a real unit.
 
 - A SmplTrek with **Enaga 0.6.0 or later** ([installing Enaga](https://github.com/seawaffle/enaga#installing)) and
   an SD card in it.
-- femto8's package, `APP.ENA`. There is no download yet: [build it](../README.md#build), which puts it at
-  `build/FEMTO8/APP.ENA`.
+- femto8 itself: `FEMTO8.ENA` from the [latest release](https://github.com/seawaffle/femto8-enaga/releases/latest), unless you
+  install it from the browser. You can also [build it](../README.md#build).
 - Carts, as `.p8` or `.p8.png` files. femto8 comes with one small cart, `welcome.p8`, and no games.
 
 ## Install femto8
 
-Use either way.
+Use any of these ways.
+
+### From the browser
+
+On Enaga's [Apps page](https://seawaffle.github.io/enaga/apps/), in Chrome or Edge with the unit on USB, choose
+**Install** beside femto8. That also puts the welcome cart on the card and starts femto8. The page looks for new apps
+every six hours, so a new release takes a while to appear.
 
 ### By copying to the card
 
 1. Press **F1 + POWER** for Enaga's menu and choose **USB DRIVE**. The card appears on the computer as a drive. (Or
    take the card out and use a card reader.)
-2. Copy `APP.ENA` to `/ENAGA/APPS/FEMTO8/APP.ENA`, making the `FEMTO8` folder.
-3. Make a folder `/FEMTO8` at the top of the card and put your carts there. `carts/welcome.p8` from this repository
-   is a good first one.
+2. Make the folder `/ENAGA/APPS/FEMTO8`, copy `FEMTO8.ENA` into it and rename it to `APP.ENA`.
+3. Make a folder `/FEMTO8` at the top of the card and put your carts there. `welcome.p8`, also in the release, is a
+   good first one.
 4. Eject the drive on the computer. Enaga's menu comes back: choose **femto8** and press **OK**.
 
 ### Over USB, with Enaga's tools
@@ -47,8 +53,9 @@ repository:
 ../enaga/enaga install build/FEMTO8/APP.ENA FEMTO8
 ```
 
-The second command also starts femto8. To update it, install the new `APP.ENA` over the old one: carts and saved
-games stay.
+The second command also starts femto8. The paths are those of a build; for the release, give the files you downloaded.
+
+To update femto8, whichever way you use, install the new version over the old one: carts and saved games stay.
 
 ## Add carts
 
@@ -149,7 +156,7 @@ Together, Outs 1 to 5 add up to exactly what is on Main.
 
 | What you see | What to do |
 |---|---|
-| `APP ABI MISMATCH` in Enaga's menu | femto8 was built for another version of Enaga. Build it again with the version on the unit (0.6.0 or later). |
+| `APP ABI MISMATCH` in Enaga's menu | femto8 was built for another version of Enaga. Update Enaga to 0.6.0 or later, and femto8 to its [latest release](https://github.com/seawaffle/femto8-enaga/releases/latest). |
 | femto8 isn't in Enaga's menu | Check that the file is exactly `/ENAGA/APPS/FEMTO8/APP.ENA`. |
 | The cart browser shows no carts | Check that they are in one of the [two folders](#add-carts). |
 | "could not load" | The file isn't a cart, or is damaged. Download the original `.p8` or `.p8.png` again. |

@@ -28,8 +28,8 @@ build it, docs/guide.md how to use it. Enaga: ~/workspace/enaga (not modified). 
 - test_draw.py (24 scenes), check_channels.py and test_unit.py --emulator pass; the nine carts in carts-local/ run as
   before (Super Oval still stops, below). Desert Drift, same scenes: about 80% busy -> 55%, and 30 frames a second
   where it had dropped to 27.7.
-- The release build in a clean copy with the 0.6.0 SDK and toolchain as released, as the workflow does it (the
-  workflow itself has not run: there is no GitHub repository yet).
+- The release build in a clean copy with the 0.6.0 SDK and toolchain as released, as the workflow does it. The
+  workflow itself ran on a trial tag (since deleted); its FEMTO8.ENA loads and plays the welcome cart.
 - cstore from a cart in CARTS (itself and a named file) and from /FEMTO8 (a named file); reload reads it back.
 
 ## Verified 2026-11-26 (on the emulator; nothing on a unit)
