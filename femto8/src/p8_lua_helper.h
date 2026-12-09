@@ -160,9 +160,17 @@ static inline void draw_circ(int xc, int yc, int r, int col, int fillp)
     draw_circ_mask(xc, yc, r, col, fillp, 0xff);
 }
 
+#ifdef ENAGA_FAST_DRAW
+static inline bool fast_line(int x0, int y0, int x1, int y1, int col, int fillp);
+#endif
+
 static inline void draw_line(int x0, int y0, int x1, int y1, int col, int fillp)
 {
     if (is_bbox_offscreen(MIN(x0, x1), MIN(y0, y1), MAX(x0, x1), MAX(y0, y1))) return;
+#ifdef ENAGA_FAST_DRAW
+    if (fast_line(x0, y0, x1, y1, col, fillp))
+        return;
+#endif
     int dx = abs(x1 - x0);
     int sx = x0 < x1 ? 1 : -1;
     int dy = -abs(y1 - y0);
@@ -226,6 +234,14 @@ static inline void fast_put(const fast_draw_t *f, int px, int py, uint8_t col)
 {
     uint8_t *pixel = f->screen + (px >> 1) + py * 64;
     *pixel = (px & 1) ? (uint8_t)((col << 4) | (*pixel & 0xF)) : (uint8_t)((*pixel & 0xF0) | (col & 0xF));
+}
+
+/* A pixel at world coordinates, as pixel_set with the colour already through the draw palette */
+static inline void fast_put_clipped(const fast_draw_t *f, int x, int y, uint8_t col)
+{
+    int px = x - f->cx, py = y - f->cy;
+    if (px >= f->x0 && px < f->x1 && py >= f->y0 && py < f->y1)
+        fast_put(f, px, py, col);
 }
 
 /* A filled rectangle in world coordinates, corners inclusive: false if the state or the colour's flags need
@@ -294,6 +310,41 @@ static inline void draw_vline(int x, int y0, int y1, int col, int fillp)
     for (int y=y0;y<=y1;y++)
         pixel_set(x, y, col, fillp, DRAWTYPE_GRAPHIC);
 }
+
+#ifdef ENAGA_FAST_DRAW
+/* draw_line's pixels: false if the state or the colour's flags need pixel_set for a sloping one */
+static inline bool fast_line(int x0, int y0, int x1, int y1, int col, int fillp)
+{
+    if (y0 == y1) {
+        draw_hline(MIN(x0, x1), y0, MAX(x0, x1), col, fillp);
+        return true;
+    }
+    if (x0 == x1) {
+        draw_vline(x0, MIN(y0, y1), MAX(y0, y1), col, fillp);
+        return true;
+    }
+    fast_draw_t f;
+    if ((col & 0x1000) || !fast_draw_begin(&f))
+        return false;
+    uint8_t c = f.pal[col & 0xf];
+    int dx = abs(x1 - x0), dy = -abs(y1 - y0), err = dx + dy;
+    int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    for (;;) {
+        fast_put_clipped(&f, x0, y0, c);
+        if (x0 == x1 && y0 == y1)
+            return true;
+        int e2 = 2 * err;
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
+    }
+}
+#endif
 
 static inline void draw_ovalfill_segment(int xc, int yc, int x, int y, int r, int xr, int yr, int col, int fillp, int mask)
 {
@@ -548,6 +599,42 @@ static inline void draw_scaled_sprite(int sx, int sy, int sw, int sh, int dx, in
     if (dw <= 0 || dh <= 0)
         return;
 
+#ifdef ENAGA_FAST_DRAW
+    fast_draw_t f;
+    if (sw > 0 && sh > 0 && fast_draw_begin(&f)) {
+        /* The same source pixels, (x * sw) / dw, counted up instead of divided for each pixel */
+        int left = dx - f.cx, top = dy - f.cy;
+        int first = MAX(f.x0 - left, 0), last = MIN(f.x1 - left, dw);
+        int step = sw / dw, step_rest = sw % dw;
+        const uint8_t *sheet = &m_memory[m_memory[MEMORY_SPRITE_PHYS] << 8];
+        if (first >= last)
+            return;
+        int first_q = (first * sw) / dw, first_rest = (first * sw) % dw;
+        for (int y = MAX(f.y0 - top, 0); y < MIN(f.y1 - top, dh); y++) {
+            int row = (y * sh) / dh;
+            int src_y = sy + (flip_y ? sh - 1 - row : row);
+            int q = first_q, rest = first_rest;
+            for (int x = first; x < last; x++) {
+                int src_x = sx + (flip_x ? sw - 1 - q : q);
+                uint8_t index = 0;              /* as gfx_get outside the sheet */
+                if (src_x >= 0 && src_y >= 0 && src_x < P8_WIDTH && src_y < P8_HEIGHT) {
+                    uint8_t value = sheet[(src_x >> 1) + src_y * 64];
+                    index = (src_x & 1) ? value >> 4 : value & 0xF;
+                }
+                uint8_t color = f.pal[index];
+                if ((color & 0xf0) == 0)
+                    fast_put(&f, left + x, top + y, color);
+                q += step;
+                rest += step_rest;
+                if (rest >= dw) {
+                    rest -= dw;
+                    q++;
+                }
+            }
+        }
+        return;
+    }
+#endif
     for (int y = 0; y < dh; y++)
     {
         for (int x = 0; x < dw; x++)

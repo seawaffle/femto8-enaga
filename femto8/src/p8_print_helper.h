@@ -104,6 +104,30 @@ static inline bool get_font_pixel(int char_index, int x, int y, bool use_custom_
     }
 }
 
+#ifdef ENAGA_FAST_DRAW
+/* The character as draw_char_styled draws it without an outline, double size or stripes: the state and the
+ * character's width looked up once. False if the drawing state or a colour's flags need pixel_set. */
+static inline bool fast_char(int n, int left, int top, int char_w, int char_h, int fg, int bg, const print_state_t *state)
+{
+    fast_draw_t f;
+    if ((fg & 0x1000) || (bg != -1 && (bg & 0x1000)) || !fast_draw_begin(&f))
+        return false;
+    uint8_t fg_col = f.pal[fg & 0xf], bg_col = f.pal[bg & 0xf];
+    left -= f.cx;
+    top -= f.cy;
+    for (int y = MAX(f.y0 - top, 0); y < MIN(f.y1 - top, char_h); y++) {
+        for (int x = MAX(f.x0 - left, 0); x < MIN(f.x1 - left, char_w); x++) {
+            bool is_fg = x < 8 && y < 8 && get_font_pixel(n, x, y, state->use_custom_font);
+            if (is_fg != state->invert)
+                fast_put(&f, left + x, top + y, fg_col);
+            else if (bg != -1)
+                fast_put(&f, left + x, top + y, bg_col);
+        }
+    }
+    return true;
+}
+#endif
+
 static inline void draw_char_styled(int n, int left, int top, int fg, int bg, print_state_t *state)
 {
     int x_offset = 0;
@@ -127,6 +151,11 @@ static inline void draw_char_styled(int n, int left, int top, int fg, int bg, pr
     if (render_width > 8) render_width = 8;
     if (render_height > 8) render_height = 8;
 
+#ifdef ENAGA_FAST_DRAW
+    if (!state->outline_enabled && !state->outline_skip_interior && scale_x == 1 && scale_y == 1 && !state->stripey &&
+        fast_char(n, left + x_offset, top + y_offset, char_w, state->char_h, fg, bg, state))
+        return;
+#endif
     int outline_dx[] = {-1, 0, 1, -1, 1, -1, 0, 1};
     int outline_dy[] = {-1, -1, -1, 0, 0, 1, 1, 1};
 

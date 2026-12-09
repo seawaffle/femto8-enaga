@@ -6,6 +6,8 @@
 # Flags as Enaga's tools/build_app.py compiles apps: far data (an app has no data page pointer), no unwind
 # tables (an app cannot link the unwinder). -Wframe-larger-than reports frames over the 16 KiB that Enaga's
 # interrupt entry leaves below the stack pointer; check make.log for it after a build.
+# Built again from the start when the compiler isn't the one it was built with (build/newlib/compiler.txt, which
+# tools/build_femto8.py checks too): Enaga's releases fix code generation in GCC's C6x back end.
 # Needs curl, tar, make. Takes a few minutes.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -17,6 +19,8 @@ WORK="$ROOT/build/newlib-src"
 PREFIX="$ROOT/build/newlib"
 [ -x "$TOOLCHAIN/bin/tic6x-elf-gcc" ] || { echo "no tic6x-elf-gcc in $TOOLCHAIN/bin" >&2; exit 1; }
 export PATH="$TOOLCHAIN/bin:$PATH"
+COMPILER="$(stat -L -c '%s %Y' "$(tic6x-elf-gcc -print-prog-name=cc1)")"     # as build_femto8.py's compiler_identity
+[ "$(cat "$PREFIX/compiler.txt" 2> /dev/null)" = "$COMPILER" ] || rm -rf "$WORK/obj" "$PREFIX"
 mkdir -p "$WORK" && cd "$WORK"
 [ -f newlib.tar.gz ] || curl -sSL -o newlib.tar.gz "https://sourceware.org/pub/newlib/newlib-$VER.tar.gz"
 [ -d "newlib-$VER" ] || tar xf newlib.tar.gz
@@ -32,6 +36,7 @@ if [ ! -f Makefile ]; then
 fi
 make -j"$(nproc)" MAKEINFO=true all-target-newlib > make.log 2>&1
 make MAKEINFO=true install-target-newlib > install.log 2>&1
+echo "$COMPILER" > "$PREFIX/compiler.txt"
 if grep -q "warning: the frame size" make.log; then
   echo "frames over 16 KiB:"; grep -B2 "warning: the frame size" make.log
 fi

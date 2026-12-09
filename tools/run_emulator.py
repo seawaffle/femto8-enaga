@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Run PICO-8 for Enaga on the SmplTrek emulator ($ENAGA_EMULATOR, default ../smpltrek-re/emulator).
+"""Run femto8 for Enaga on the SmplTrek emulator ($ENAGA_EMULATOR, default ../smpltrek-re/emulator).
 
     python3 -B tools/run_emulator.py [--ms 3000] [--key KEY@MS ...] [--shot MS ...] [--cart FILE ...]
 
-Builds the app (tools/build_pico8.py), puts it and the carts (*.p8 in carts/ and carts-local/ unless --cart) in /PICO8 on a card image, boots
+Builds the app (tools/build_femto8.py), puts it and the carts (*.p8 in carts/ and carts-local/ unless --cart) in /FEMTO8 on a card image, boots
 Enaga's firmware and runs for --ms milliseconds of the unit's time. --key presses an Enaga key (its number in
 <enaga/abi.h>, or up/down/left/right/ok/clr/f5) at a time, for 60 ms. --shot saves the screen at a time as
 build/emulate/shot-<ms>.png; the last screen is always saved as build/emulate/frame.png, the sound as audio.wav.
@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault("ENAGA_EMULATOR", str(ROOT.parent / "smpltrek-re" / "emulator"))
 sys.path.insert(0, str(ROOT / "tools"))
-import build_pico8 as build  # noqa: E402  (sets ENAGA_BUILD and Enaga's tools path)
+import build_femto8 as build  # noqa: E402  (sets ENAGA_BUILD and Enaga's tools path)
 import emulate as enaga_emulate  # noqa: E402  (Enaga's tools/emulate.py)
 
 MS = enaga_emulate.MS
@@ -60,7 +60,7 @@ def main():
     out = args.out
     package = built["package"]
     carts = args.cart or build.default_carts((".p8",))
-    files = {"/ENAGA/APPS/PICO8/APP.ENA": package, **{f"/PICO8/{c.name}": c for c in carts}}
+    files = {"/ENAGA/APPS/FEMTO8/APP.ENA": package, **{f"/FEMTO8/{c.name}": c for c in carts}}
     events = [(ms, "shot", None) for ms in args.shot]
     if args.profile is not None:
         events.append((args.profile, "profile", None))

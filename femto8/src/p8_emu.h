@@ -39,6 +39,12 @@
 #define DEFAULT_CARTS_PATH "carts"
 #endif
 
+#ifdef ENAGA    /* files a cart names: Enaga lets the app write in its own folder only, not in /FEMTO8 */
+#define CART_FILES_PATH enaga_carts_path()
+#else
+#define CART_FILES_PATH DEFAULT_CARTS_PATH
+#endif
+
 // #define BOOL_NULL -1
 #define PI 3.14159265358f
 #define TWO_PI 6.28318530718f

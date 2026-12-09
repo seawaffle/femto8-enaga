@@ -1202,7 +1202,7 @@ int cstore(lua_State *L)
 
     p8_show_io_icon(true);
 
-    int ret = MKDIR(DEFAULT_CARTS_PATH);
+    int ret = MKDIR(CART_FILES_PATH);
     if (ret == -1 && errno != EEXIST) {
         fprintf(stderr, "cstore: failed to create carts directory: %s\n", strerror(errno));
         p8_show_io_icon(false);

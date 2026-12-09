@@ -29,7 +29,11 @@
 #include "p8_pause_menu.h"
 #include "strtcpy.h"
 
+#ifdef ENAGA
+#define FALLBACK_CARTS_PATH enaga_carts_path()
+#else
 #define FALLBACK_CARTS_PATH "."
+#endif
 
 #define INITIAL_FILENAME_MEM_SIZE 8192
 #define INITIAL_CAPACITY 100
@@ -99,6 +103,25 @@ static int compare_dir_entry(const void *p1, const void *p2)
     else
         return strcmp(dir_entry1->file_name, dir_entry2->file_name);
 }
+#ifdef ENAGA
+/* The two folders carts are kept in, /FEMTO8 and the app's own (where a computer sends them over USB), list each
+ * other by their whole path when there is something in them. */
+static void append_other_carts_dir(const char *path)
+{
+    const char *other = strcmp(path, DEFAULT_CARTS_PATH) == 0 ? enaga_carts_path()
+                      : strcmp(path, enaga_carts_path()) == 0 ? DEFAULT_CARTS_PATH : NULL;
+    DIR *dir = other ? opendir(other) : NULL;
+    if (!dir)
+        return;
+    struct dirent *dirent;
+    while ((dirent = readdir(dir)) != NULL && dirent->d_name[0] == '.')
+        ;
+    closedir(dir);
+    if (dirent != NULL)                         /* not one with nothing in it */
+        append_dir_entry(other, true);
+}
+#endif
+
 static void list_dir(const char* path) {
     if (strtcpy(m_current_cart_dir, path, sizeof(m_current_cart_dir)) < 0) {
         fputs("Path too long\n", stderr);
@@ -143,6 +166,9 @@ static void list_dir(const char* path) {
             append_dir_entry(dirent->d_name, is_dir);
         }
         closedir(dir);
+#ifdef ENAGA
+        append_other_carts_dir(path);
+#endif
     }
     qsort(dir_contents, nitems, sizeof(dir_contents[0]), compare_dir_entry);
     strtcpy(m_current_cart_dir, path, sizeof(m_current_cart_dir));

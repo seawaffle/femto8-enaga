@@ -13,13 +13,14 @@ extern "C" {
 #endif
 
 /* femto8's drawing has shorter paths for this processor (p8_lua_helper.h, clear_screen and on); build with
- * -DENAGA_SLOW_DRAW to compare them against the original loops (tools/build_pico8.py --slow-draw). */
+ * -DENAGA_SLOW_DRAW to compare them against the original loops (tools/build_femto8.py --slow-draw). */
 #ifndef ENAGA_SLOW_DRAW
 #define ENAGA_FAST_DRAW
 #endif
 
-#define DEFAULT_CARTS_PATH "/PICO8"                 /* carts on the card */
+#define DEFAULT_CARTS_PATH "/FEMTO8"                 /* carts on the card */
 #define CARTDATA_PATH enaga_cartdata_path()         /* "<the app's data folder>/CDATA" */
+                                                    /* enaga_carts_path(): "<the app's data folder>/CARTS" */
 
 uint32_t enaga_ms(void);                            /* milliseconds since boot */
 void enaga_yield(void);                             /* back to Enaga's main loop until its next pass */
@@ -29,6 +30,7 @@ uint8_t *enaga_frame_begin(void);                   /* the frame to render: 128 
 void enaga_frame_end(void);                         /* it is complete: shown by the next draw(); yields */
 void enaga_read_buttons(uint16_t *buttons);         /* m_buttons: held now, or pressed since the last read */
 const char *enaga_cartdata_path(void);
+const char *enaga_carts_path(void);                 /* carts sent over USB, and those installed with the app */
 void enaga_audio_run(int on);                       /* whether the audio callback calls render_sounds */
 void enaga_log(const char *text);
 void *enaga_heap(uint32_t *bytes);                  /* the C heap's memory, for _sbrk */

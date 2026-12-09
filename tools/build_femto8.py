@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Build femto8 for Enaga: femto8/src and port/ -> build/PICO8/APP.ENA.
+"""Build femto8 for Enaga: femto8/src and port/ -> build/FEMTO8/APP.ENA.
 
-    python3 -B tools/build_pico8.py [-o /media/card/ENAGA/APPS/PICO8/APP.ENA]
+    python3 -B tools/build_femto8.py [-o /media/card/ENAGA/APPS/FEMTO8/APP.ENA]
 
-Enaga's own tools/build_app.py builds one flat folder without a C library. femto8 has subfolders and needs a libc,
-so this script compiles and links itself, with Enaga's compiler, app runtime, linker script, DSP library (for its
-float libm) and package format, taken from the Enaga checkout ($ENAGA, default ../enaga), and newlib from
-build/newlib (tools/build_newlib.sh).
+Enaga's own tools/build_app.py builds an app without a C library. femto8 needs a libc, so this script compiles and
+links itself, with Enaga's compiler, object cache, app runtime, linker script, DSP library (for its float libm) and
+package format, taken from an Enaga checkout or SDK, 0.6.0 or later ($ENAGA, default ../enaga), and newlib from
+build/newlib (tools/build_newlib.sh). The app's name is enaga-app.json's.
 
 Flags are build_app.py's where the hardware asks for them: far data, no frame over 16 KiB, no VLAs or alloca
 (Enaga's interrupt entry uses the 16 KiB below the stack pointer). femto8 is compiled hosted (newlib's headers)
-and without -Werror; port/ with -Wall -Wextra -Werror.
+and without -Werror; port/ with -Wall -Wextra -Werror. --checks is build_app.py's, for port/ only.
 
 Enaga's runtime defines malloc, free and the mem*/str* functions for apps without a libc. They are made local to
 the runtime's object here, so that the rest of the app gets newlib's (one heap for malloc and realloc; word-wise
 memcpy and memset).
 """
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -30,13 +31,15 @@ BUILD = ROOT / "build"
 os.environ.setdefault("ENAGA_BUILD", str(BUILD / "enaga"))      # Enaga's tools build here, not in its checkout
 sys.path.insert(0, str(ENAGA / "tools"))
 import build_app  # noqa: E402
+import objcache  # noqa: E402
 import paths  # noqa: E402
 
 NEWLIB = BUILD / "newlib" / "tic6x-elf"
 SRC = ROOT / "femto8" / "src"
 PORT = ROOT / "port"
-OUT = BUILD / "PICO8"
-NAME = "PICO-8"
+OUT = BUILD / "FEMTO8"
+APP = json.loads((ROOT / "enaga-app.json").read_text())["apps"][0]
+NAME = APP["name"]
 
 MACHINE = ["-march=c674x", "-mlittle-endian", "-O2", "-msdata=none", "-ffunction-sections", "-fdata-sections",
            "-fno-asynchronous-unwind-tables", "-fno-exceptions",
@@ -45,7 +48,7 @@ INCLUDES = [f"-I{PORT / 'include'}", f"-I{PORT}", f"-isystem{NEWLIB / 'include'}
             *(f"-I{SRC / d}" for d in (".", "data", "lua", "lodepng", "lexaloffle"))]
 DEFINES = ["-DENAGA", "-DLODEPNG_NO_COMPILE_ENCODER", "-DLODEPNG_NO_COMPILE_DISK",
            "-DLODEPNG_NO_COMPILE_ANCILLARY_CHUNKS", "-DLODEPNG_NO_COLOR_CONVERT"]
-FEMTO8_FLAGS = ["-std=gnu11", *MACHINE, "-Wall", "-Wno-unused-parameter", *DEFINES, *INCLUDES]
+FEMTO8_FLAGS = ["-std=gnu11", *MACHINE, "-Wno-unused-parameter", *DEFINES, *INCLUDES]
 PORT_FLAGS = ["-std=gnu11", *MACHINE, "-Wall", "-Wextra", "-Werror", *DEFINES, *INCLUDES]
 RUNTIME_LOCAL = ["malloc", "free", "memcpy", "memmove", "memset", "memcmp", "strlen", "strcmp", "strncmp",
                  "strchr", "strrchr", "abort"]
@@ -61,13 +64,22 @@ def run(args):
     return result.stderr
 
 
-def compile_c(job):
-    src, flags = job
-    obj = OUT / "obj" / (src.relative_to(ROOT).as_posix().replace("/", "_") + ".o")
-    inputs = [src, Path(__file__), *HEADERS]
-    if obj.exists() and obj.stat().st_mtime >= max(p.stat().st_mtime for p in inputs):
-        return obj, ""
-    return obj, run([build_app.GCC, *flags, "-c", "-o", obj, src])
+def compiler_identity():
+    """The compiler proper (cc1), as tools/build_newlib.sh writes it to build/newlib/compiler.txt."""
+    cc1 = Path(subprocess.run([str(build_app.GCC), "-print-prog-name=cc1"], capture_output=True, text=True,
+                              check=True).stdout.strip()).stat()
+    return f"{cc1.st_size} {int(cc1.st_mtime)}"
+
+
+def compile_source(job):
+    """src compiled into OUT/obj, unless Enaga's object cache says nothing it reads, nor the compiler, has changed."""
+    src, flags, name = job
+    compiler = build_app.GCC if src.suffix == ".c" else build_app.GXX
+    obj = OUT / "obj" / f"{name or src.relative_to(ROOT).as_posix().replace('/', '_')}.o"
+    try:
+        return objcache.compile([compiler, *flags, "-c", "-o", obj, src], compiler, obj, OUT / "obj", "gcc")
+    except subprocess.CalledProcessError:
+        raise SystemExit(f"build: {Path(compiler).name} failed on {src}")
 
 
 def default_carts(suffixes=(".p8", ".p8.png")):
@@ -77,38 +89,39 @@ def default_carts(suffixes=(".p8", ".p8.png")):
                   key=lambda p: p.name)
 
 
-def build(verbose=False, slow_draw=False):
-    """slow_draw: femto8's own drawing loops instead of the port's shorter paths (-DENAGA_SLOW_DRAW), built in
-    build/PICO8-slow, for tools/test_draw.py."""
-    global OUT, FEMTO8_FLAGS
+def build(verbose=False, slow_draw=False, checks=False):
+    """verbose: with the compiler's warnings on femto8's sources. checks: port/ checks the pointers it uses
+    (build_app.py --checks), built in build/FEMTO8-checks. slow_draw: femto8's own drawing loops instead of the port's shorter paths (-DENAGA_SLOW_DRAW), built in
+    build/FEMTO8-slow, for tools/test_draw.py."""
+    global OUT
+    femto8_flags = [*FEMTO8_FLAGS, *(["-Wall"] if verbose else [])]
+    check_flags = build_app.CHECKS if checks else []
     if not (NEWLIB / "lib" / "libc.a").exists():
         raise SystemExit(f"build: no newlib in {NEWLIB}: run tools/build_newlib.sh")
+    stamp = BUILD / "newlib" / "compiler.txt"
+    if not stamp.exists() or stamp.read_text().strip() != compiler_identity():
+        raise SystemExit("build: newlib was built by another compiler: run tools/build_newlib.sh again")
+    OUT = BUILD / ("FEMTO8-checks" if checks else "FEMTO8-slow" if slow_draw else "FEMTO8")
     if slow_draw:
-        OUT = BUILD / "PICO8-slow"
-        FEMTO8_FLAGS = [*FEMTO8_FLAGS, "-DENAGA_SLOW_DRAW"]
+        femto8_flags.append("-DENAGA_SLOW_DRAW")
     (OUT / "obj").mkdir(parents=True, exist_ok=True)
-    global HEADERS
-    HEADERS = [*SRC.rglob("*.h"), *PORT.rglob("*.h")]
     femto8 = [p for d in (".", "lua", "lodepng", "lexaloffle") for p in sorted((SRC / d).glob("*.c"))
               if p.name not in SKIP]
-    jobs = [(p, FEMTO8_FLAGS) for p in femto8] + [(p, PORT_FLAGS) for p in sorted(PORT.glob("*.c"))]
+    cxxflags = [*build_app.CXXFLAGS, f"-I{PORT}", f"-I{SRC}", "-DENAGA"]
+    jobs = ([(build_app.RUNTIME / "runtime.cpp", build_app.CXXFLAGS, "enaga.runtime.cpp"),
+             (PORT / "platform.cpp", [*cxxflags, *check_flags], None)]
+            + [(p, femto8_flags, None) for p in femto8]
+            + [(p, [*PORT_FLAGS, *check_flags], None) for p in sorted(PORT.glob("*.c"))])
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        compiled = list(pool.map(compile_c, jobs))
-    if verbose:
-        for _, warnings in compiled:
-            sys.stderr.write(warnings)
-    objs = [obj for obj, _ in compiled]
-
-    platform = OUT / "obj" / "port_platform.cpp.o"
-    run([build_app.GXX, *build_app.CXXFLAGS, f"-I{PORT}", "-c", "-o", platform, PORT / "platform.cpp"])
-    runtime = OUT / "obj" / "enaga.runtime.cpp.o"
-    run([build_app.GXX, *build_app.CXXFLAGS, "-c", "-o", runtime, build_app.RUNTIME / "runtime.cpp"])
+        cached_runtime, *objs = pool.map(compile_source, jobs)
+    runtime = OUT / "runtime.local.o"          # a copy: the cache's object stays as compiled
+    runtime.write_bytes(cached_runtime.read_bytes())
     run([build_app.OBJCOPY, *(f"--localize-symbol={name}" for name in RUNTIME_LOCAL), runtime])
 
     elf = OUT / "app.elf"
     run([build_app.LD, "-EL", "-T", build_app.RUNTIME / "app.ld", "-nostdlib", "--gc-sections", "-u", "enaga_entry",
          "--no-warn-rwx-segments", "--orphan-handling=error", "-Map", OUT / "app.map", "-o", elf,
-         platform, runtime, *objs, build_app.dsp_library(),
+         runtime, *objs, build_app.dsp_library(),
          "--start-group", NEWLIB / "lib" / "libc.a", NEWLIB / "lib" / "libm.a", paths.libgcc(), "--end-group"])
     undefined = subprocess.run([str(build_app.NM), "-u", str(elf)], capture_output=True, text=True,
                                check=True).stdout.split()
@@ -136,10 +149,12 @@ def build(verbose=False, slow_draw=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("-o", "--output", type=Path, help="also copy the package here")
-    ap.add_argument("--slow-draw", action="store_true", help="femto8's own drawing loops (build/PICO8-slow)")
+    ap.add_argument("--slow-draw", action="store_true", help="femto8's own drawing loops (build/FEMTO8-slow)")
+    ap.add_argument("--checks", action="store_true",
+                    help="stop at a null or misaligned pointer in port/, naming the line (build/FEMTO8-checks)")
     ap.add_argument("-v", "--verbose", action="store_true", help="show compiler warnings in femto8's sources")
     args = ap.parse_args()
-    b = build(args.verbose, args.slow_draw)
+    b = build(args.verbose, args.slow_draw, args.checks)
     if args.output:
         args.output.write_bytes(b["package"].read_bytes())
     print(f"wrote {args.output or b['package']}: payload {b['payload_size']} bytes, bss {b['bss_size']}")

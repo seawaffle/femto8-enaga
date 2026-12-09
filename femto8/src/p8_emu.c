@@ -1164,6 +1164,11 @@ int p8_make_full_path(char *ret, int ret_size, const char *dir_path, const char 
                 ret[1] = '\0';
             }
         }
+#ifdef ENAGA
+    } else if (file_name[0] == '/') {           /* a whole path, as the browser's other carts folder */
+        if (strtcpy(ret, file_name, ret_size) == -1)
+            return -1;
+#endif
     } else if (dir_path[0] == '\0' || strcmp(dir_path, ".") == 0) {
         if (strtcpy(ret, file_name, ret_size) == -1)
             return -1;
@@ -1185,7 +1190,7 @@ int p8_resolve_relative_path(char *dest_filename, const char *src_filename, size
         return strtcpy(dest_filename, src_filename, dest_size);
 
     for (int pass=1;pass<=(for_cstore?1:2);pass++) {
-        const char *cart_dir = (pass == 1) ? DEFAULT_CARTS_PATH : m_current_cart_dir;
+        const char *cart_dir = (pass == 1) ? CART_FILES_PATH : m_current_cart_dir;
         int ret = snprintf(dest_filename, dest_size, "%s/%s", cart_dir, src_filename);
         if (pass == (for_cstore ? 1 : 2) || access(dest_filename, F_OK) == 0)
             return (ret > 0 && (size_t)ret < dest_size) ? ret : -1;

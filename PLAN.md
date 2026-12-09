@@ -1,9 +1,9 @@
-# PICO-8 (femto8) on Enaga: working plan
+# femto8 on Enaga: working plan
 
 Goal: femto8 as an Enaga app for the SmplTrek, as a showcase of Enaga. README.md has what it is and how to
-build and run it. Enaga: ~/workspace/enaga (not modified). Emulator: ~/workspace/smpltrek-re/emulator.
+build it, docs/guide.md how to use it. Enaga: ~/workspace/enaga (not modified). Emulator: ~/workspace/smpltrek-re/emulator.
 
-## Decisions (mine; the user has not ruled on any)
+## Decisions (mine, unless they say the user's)
 - The port lives here with its own build script; Enaga is not modified. Gaps found go in "For Enaga".
 - femto8 vendored in femto8/ (commit in VENDORED.txt), edited under `#ifdef ENAGA` / `ENAGA_FAST_DRAW`.
 - femto8 keeps its blocking structure on its own 1 MiB stack (port/co.c), yielding to Enaga's main loop.
@@ -11,11 +11,29 @@ build and run it. Enaga: ~/workspace/enaga (not modified). Emulator: ~/workspace
   Enaga's runtime malloc/free/mem*/str* are made local to its object (objcopy) so the app has one heap.
 - Sound: femto8's SAMPLE_RATE is 48000 on Enaga and render_sounds runs in the audio callback; a busy flag
   replaces the mutex (a block rendered while the main context holds it leaves the queue and PCM ring alone).
-- Controls and paths: README.md. Carts in /PICO8, cart data in <data folder>/CDATA.
-- Nothing is committed: the repository is initialised and files are staged; the user has not asked for a commit.
+- Named femto8 (package folder FEMTO8, carts in /FEMTO8), the user's choice of 2026-12-09; until then it was "PICO-8",
+  PICO8 and /PICO8. "PICO-8" now only means Lexaloffle's console and its carts.
+- Controls and paths: docs/guide.md. Carts in /FEMTO8 or <data folder>/CARTS (the only folder Enaga's USB tools and the
+  Apps page can write to), cart data in <data folder>/CDATA.
+- Not on Enaga's background worker (enaga::worker, 0.6.0), though it is a second stack too: worker_yield returns at
+  once within its 1 ms slice, so a cart sleeping to its next frame would spin instead of letting the processor sleep,
+  and its stack is 256 KiB. port/co.c yields a whole pass, and has its own overflow check since 2026-12-09.
+- Enaga's USB Outs carry the four channels and the PCM apart (m_stems in p8_audio.c): differences of the mix, so they
+  add up to it exactly; worked out only while a computer records Multitrack.
+- The manifest's "enaga" is 0.6.0: the first release with ABI 1.
 
-## Verified (all on the emulator, 2026-11-26; nothing on a unit)
-- Boots to the cart browser listing /PICO8; .p8 and .p8.png carts load (Celeste both ways).
+## Verified 2026-12-09, against Enaga 0.6.0 (0b8f963), on the emulator
+- The APP.ENA of 2026-11-26 is ABI 0, which 0.6.0 refuses; the sources needed no change to run. Neither it nor the
+  newlib of then had the GCC dp2 bug's pattern (Enaga's tools/check_dp2_slots.py); both rebuilt with the fixed compiler.
+- test_draw.py (24 scenes), check_channels.py and test_unit.py --emulator pass; the nine carts in carts-local/ run as
+  before (Super Oval still stops, below). Desert Drift, same scenes: about 80% busy -> 55%, and 30 frames a second
+  where it had dropped to 27.7.
+- The release build in a clean copy with the 0.6.0 SDK and toolchain as released, as the workflow does it (the
+  workflow itself has not run: there is no GitHub repository yet).
+- cstore from a cart in CARTS (itself and a named file) and from /FEMTO8 (a named file); reload reads it back.
+
+## Verified 2026-11-26 (on the emulator; nothing on a unit)
+- Boots to the cart browser listing /FEMTO8; .p8 and .p8.png carts load (Celeste both ways).
 - Celeste: title, start, first level, 30 frames a second, ~20% busy while playing; sound in the captured audio;
   audio callback peak ~6% of a block, 0 overruns.
 - The eight other game carts tried (now in carts-local/, not in git) load and run at their rate (Picad at 60); Desert Drift ~86-90% busy.
@@ -35,20 +53,30 @@ build and run it. Enaga: ~/workspace/enaga (not modified). Emulator: ~/workspace
 - Was: pixel_set ~60% of a frame (camera, clip, fill pattern read per pixel; GCC's C6x code is slow on
   branches). Now sprites, filled rectangles/lines, characters and cls take the state once per call
   (ENAGA_FAST_DRAW in p8_lua_helper.h) and the screen conversion works a byte at a time: Celeste 66% -> 20%.
-- Left: pixel_set from sspr/line/circ and styled text (draw_text), Lua itself (luaV_execute, luaH_get), 64-bit
+- 2026-12-09: scaled sprites, lines and styled text without an outline the same way (Desert Drift 80% -> 55%).
+- Left: pixel_set from circles and outlined text, Lua itself (luaV_execute, luaH_get), 64-bit
   division for fix32 (Enaga runtime's shift-and-subtract __c6xabi_divlli, 3-5%).
 
 ## Remaining / ideas
-1. Try it on a unit (README "Build"); check pads, sound level, the greys (m_colors in p8_emu.c, by luminance).
+1. Try it on a unit: tools/test_unit.py does the first round over USB; then by hand the pads, the sound level and
+   the greys (m_colors in p8_emu.c, by luminance).
 2. Colour: 16 colours on 16 greys by luminance puts some pairs on the same grey (e.g. red 8 and dark grey 5
    both 5); an alternative ramp or an option in the pause menu.
 3. More speed if carts need it (see Performance notes).
-4. Upstream the Super Oval NUL-byte finding to femto8, if it matters.
+4. Upstream to femto8, if it matters: the Super Oval NUL byte; stat(20-23) and stat(50-53) answering the sample
+   position instead of the note number (fixed here under ENAGA).
+5. femto8's sound is far from PICO-8's, which shows on an instrument: sound loops (an sfx's loop start and end), the
+   phaser waveform, the filters and music's fades and channel mask are not there, and a wave's period is a whole
+   number of samples, so high notes are out of tune (up to 72 cents, at 2093 Hz). Enaga's oscillators could replace
+   p8_dsp.c's.
 
 ## For Enaga (proposals, not done)
+- A faster draw rate for apps that ask: draw comes every 50 ms (kernel/main.c), so a 30 or 60 frames a second cart
+  shows 20, unevenly. A frame takes about 7 ms to send, by EDMA.
+- release_app.py and the Apps page's workflow for apps with a build of their own (tools/release.py here repeats it).
 - An optional libc for apps (or at least realloc, setjmp/longjmp, snprintf, strtod, qsort); the runtime's
   malloc is first-fit with a linear free list, and its memcpy/memset work a byte at a time.
-- build_app.py: subfolders, per-app flags, extra libraries, assembly sources.
+- build_app.py: extra libraries and include folders, assembly sources (subfolders and flags came in 0.6.0).
 - A second-stack helper in the SDK (co_switch) for porting programs with a blocking main loop.
 - Faster 64-bit division in the runtime (or libgcc's without its unwind tables).
 - Writing outside the app's data folder (a shared folder for carts), if ports should save there.

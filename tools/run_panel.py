@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run PICO-8 for Enaga in the SmplTrek emulator's web panel (live display, keys, pads and audio).
+"""Run femto8 for Enaga in the SmplTrek emulator's web panel (live display, keys, pads and audio).
 
     python3 -B tools/run_panel.py [--cart FILE ...] [--card-mib N] [-- panel options]
 
 Builds the app and Enaga's firmware, writes a card image (build/panel/card.img) with the app and the carts
-(*.p8 and *.p8.png in ./carts and ./carts-local unless --cart names others) in /PICO8, and starts the emulator's panel, stock_ui.py
+(*.p8 and *.p8.png in ./carts and ./carts-local unless --cart names others) in /FEMTO8, and starts the emulator's panel, stock_ui.py
 ($ENAGA_EMULATOR, default ../smpltrek-re/emulator). Open the address it prints (default http://127.0.0.1:8766)
 and press Enable audio. Ctrl-C stops it. Options after -- go to the panel, e.g. `-- --port 8770`.
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault("ENAGA_EMULATOR", str(ROOT.parent / "smpltrek-re" / "emulator"))
 sys.path.insert(0, str(ROOT / "tools"))
-import build_pico8 as build  # noqa: E402  (sets ENAGA_BUILD and Enaga's tools path)
+import build_femto8 as build  # noqa: E402  (sets ENAGA_BUILD and Enaga's tools path)
 import card  # noqa: E402  (Enaga's tools/card.py)
 import paths  # noqa: E402  (Enaga's tools/paths.py)
 
@@ -42,7 +42,7 @@ def main():
 
     package = build.build()["package"]
     carts = args.cart or build.default_carts()
-    files = {"/ENAGA/APPS/PICO8/APP.ENA": package, **{f"/PICO8/{c.name}": c for c in carts}}
+    files = {"/ENAGA/APPS/FEMTO8/APP.ENA": package, **{f"/FEMTO8/{c.name}": c for c in carts}}
     image = card.make(WORK / "card.img", args.card_mib, "fat", files)
     print(f"firmware {firmware['image_path']}, card {image}, {len(carts)} carts")
     command = [sys.executable, "-B", str(paths.EMULATOR / "stock_ui.py"),

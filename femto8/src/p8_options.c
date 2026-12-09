@@ -12,6 +12,23 @@
 /* Height of the keyboard reference card drawing area (in pixels) */
 #define CONTROLS_CARD_HEIGHT 38
 
+#ifdef ENAGA
+/* The SmplTrek's keys and pads (port/platform.cpp) */
+static void draw_controls_card(const p8_dialog_t *dialog, void *user_data, int x, int y, int width, int height)
+{
+    static const char *const rows[][2] = {
+        {"arrow keys", "move"}, {"ok, f7, lower pads", "\216"}, {"clr, f8, upper pads", "\227"},
+        {"f5", "pause"}, {"f1 + power", "enaga"},
+    };
+    (void)dialog;
+    (void)user_data;
+    (void)height;
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++, y += GLYPH_HEIGHT + 2) {
+        overlay_draw_simple_text(rows[i][0], x, y, DIALOG_TEXT_NORMAL);
+        overlay_draw_simple_text(rows[i][1], x + width - 5 * GLYPH_WIDTH, y, DIALOG_TEXT_NORMAL);
+    }
+}
+#else
 /* Draw the keyboard reference card for the controls dialog */
 static void draw_controls_card(const p8_dialog_t *dialog, void *user_data, int x, int y, int width, int height)
 {
@@ -59,6 +76,7 @@ static void draw_controls_card(const p8_dialog_t *dialog, void *user_data, int x
     overlay_draw_simple_text("p/enter", x, ry, DIALOG_TEXT_NORMAL);
     overlay_draw_simple_text("pause", x + 8 * GLYPH_WIDTH, ry, DIALOG_TEXT_NORMAL);
 }
+#endif
 
 /* Show the keyboard controls reference card dialog */
 void p8_show_controls_dialog(void)

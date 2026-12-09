@@ -22,6 +22,13 @@
 #define MUSIC_COUNT 64
 #define SOUND_QUEUE_SIZE 8
 
+#ifdef ENAGA
+/* render_sounds also gives each channel by itself, and the PCM after them: what was added to the mix for each */
+#define STEM_COUNT (CHANNEL_COUNT + 1)
+#define STEM_SAMPLES 64                         /* at most this many a call when m_stems is set */
+extern int16_t (*m_stems)[STEM_SAMPLES];        /* STEM_COUNT of them, or NULL; set in the audio context */
+#endif
+
 void audio_init();
 void audio_resume();
 void audio_pause();

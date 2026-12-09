@@ -39,6 +39,10 @@ scenes={
  function() cls(1) poke(0x5f5e,0b11110011) rectfill(0,0,90,90,15) sprites(false,false) print("rw mask",40,100,7) poke(0x5f5e,255) end,
  function() cls() sspr(0,0,32,32,-10,-10,100,100) sspr(8,8,16,16,60,70,60,40,true,true) end,
  function() cls() color(11) rectfill(5,5,60,60) print("pen colour",8,70) pset(100,100) pset(100,102,8) line(70,5,120,60) end,
+ function() cls(1) camera(9,-7) clip(12,6,95,101) for i=0,15 do line(-20,i*9,150,130-i*8,i) line(i*9,-30,140-i*7,160,i+3) line(i*8,100,i*8,20,i) line(120,i*8,10,i*8,i+5) end line(50,50,50,50,7) clip() camera() end,
+ function() cls(3) camera(-5,4) clip(7,9,110,104) palt(0,false) palt(5,true) pal(6,9) sspr(0,0,64,32,-20,-12,29,13) sspr(3,1,41,23,20,10,97,67,true,false) sspr(100,20,50,20,-10,70,130,45,false,true) sspr(5,5,7,9,90,90,40,3) sspr(0,0,16,16,60,60,-20,30) pal() palt() clip() camera() end,
+ function() cls(5) camera(3,-2) clip(4,4,118,110) for i=0,9 do print("\^i inverted "..i,-8+i*5,i*6,i+6) print("\#"..i.." on a ground \^#solid",30-i*5,62+i*6,15-i) end clip() camera() end,
+ function() cls(2) print("\^wwide \^ttall",2,2,7) print("\^pstripes",2,20,10) print("\^o8ffoutline",2,40,7) print("\^o!5aonly",60,40,12) print("\^x8\^y9spaced out",2,55,11) pal(7,9) print("\^i\#3both",2,80,7) pal() fillp(0x5a5a) print("\#1fill",60,80,7) line(0,90,127,120,0x1c) line(0,125,127,125,0x8a) fillp() end,
  function() cls(4) camera(-300,-300) sprites(false,false) rectfill(0,0,50,50,7) print("off",0,0,7) camera() print("far camera",40,60,7) end,
 }
 function _draw()

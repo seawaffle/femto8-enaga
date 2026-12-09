@@ -1,38 +1,35 @@
-# PICO-8 on Enaga
+# femto8 on Enaga
+
+<img src="docs/screen.png" width="256" align="right" alt="The welcome cart on the SmplTrek's screen">
 
 [femto8](https://github.com/benbaker76/femto8), an open-source reimplementation of the PICO-8 fantasy console, as
 an app for [Enaga](https://github.com/seawaffle/enaga) on the Sonicware SmplTrek: carts (`.p8`, `.p8.png`) picked
 from the SD card and played on the 128 x 128 OLED, 16 colours as 16 greys, with sound.
 
+**[How to use it](docs/guide.md)**: installing, adding carts, the controls, saved games, recording, and what differs
+from PICO-8. The rest of this page is for building femto8 and working on it.
+
 **Status:** runs on the SmplTrek emulator (smpltrek-re); not yet tried on a unit. On the emulated 372 MHz C6748,
-Celeste plays at its 30 frames a second using about 20% of the processor, and the heaviest cart tried (Desert
-Drift) holds 30 with about 10% to spare. You need your own carts: `carts/` has only femto8's test carts. Games are not included, as their
+Celeste runs at its 30 frames a second using about 20% of the processor, and the heaviest cart tried (Desert
+Drift) holds 30 using about 55%. Enaga puts at most 20 frames a second on the screen, whatever the cart's rate. You
+need your own carts: `carts/` has only a welcome cart and femto8's test carts. Games are not included, as their
 authors' licences are not ours to pass on; put yours in `carts-local/` (not in git) and the emulator tools pick
 them up.
 
 ## Build
 
-Needs an Enaga checkout with its compiler built (`../enaga` by default, or `$ENAGA`), curl and make.
+Needs Enaga 0.6.0 or later, as a checkout with its compiler built or as the SDK with the toolchain unpacked in it
+(`../enaga` by default, or `$ENAGA`), curl and make. Apps built for Enaga 0.5.0 or earlier don't start on 0.6.0
+(`APP ABI MISMATCH`): build again. The build asks for `build_newlib.sh` again when Enaga's compiler has changed.
 
 ```sh
 tools/build_newlib.sh                 # once, a few minutes: a C library for the C6748 into build/newlib
-python3 -B tools/build_pico8.py       # -> build/PICO8/APP.ENA
+python3 -B tools/build_femto8.py      # -> build/FEMTO8/APP.ENA
 ```
 
-Copy `build/PICO8/APP.ENA` to `/ENAGA/APPS/PICO8/APP.ENA` on the card and carts to `/PICO8/`.
-
-## Controls
-
-| SmplTrek | PICO-8 |
-|---|---|
-| UP, DOWN, LEFT, RIGHT | the d-pad |
-| OK, F7, lower row of pads | O (in menus: select) |
-| CLR, F8, upper row of pads | X (in the cart browser: menu) |
-| F5 | pause menu (continue, restart, quit to the cart browser) |
-| F1 + POWER | Enaga's menu |
-
-Cart data (`cartdata`, `dset`) is kept in `/ENAGA/DATA/PICO8/CDATA/`. Enaga lets an app write only in its own
-folders, so a cart cannot save itself or other files into `/PICO8` (`cstore`, `printh` to a file).
+[The guide](docs/guide.md#install-femto8) has how to put it on the card, by copying or over USB. To try a build from
+memory, without installing it, `../enaga/enaga send build/FEMTO8/APP.ENA`: its data folder is then
+`/ENAGA/DATA/APP/`.
 
 ## Try it without a unit
 
@@ -42,10 +39,18 @@ With the emulator from [smpltrek-re](https://github.com/seawaffle/smpltrek-re) i
 ```sh
 python3 -B tools/run_emulator.py --cart carts-local/Celeste.p8 --key down@2500 --key ok@2900 --ms 8000 --shot 6000
 python3 -B tools/test_draw.py         # the port's drawing paths against femto8's own, scene by scene
+python3 -B tools/check_channels.py    # what a computer records over USB: the channels apart
+python3 -B tools/test_unit.py --emulator    # app and cart sent over USB, played; without --emulator, on a unit
 ```
 
 `run_emulator.py` prints Enaga's log, the frame rate and how busy the processor was, and saves screens and the
 sound under `build/emulate/`; `--profile MS` lists the functions the time goes to.
+
+## Publishing
+
+`enaga-app.json` describes the app for Enaga's [Apps page](https://seawaffle.github.io/enaga/apps/). On a version tag,
+`.github/workflows/release.yml` builds it with the SDK of the Enaga release named there (`tools/release.py`) and
+attaches it to the GitHub release. The page lists it once the repository is public and has the topic `enaga-app`.
 
 ## How it fits
 
@@ -56,6 +61,7 @@ sound under `build/emulate/`; `--profile MS` lists the functions the time goes t
   card, and from Lua's count hook, so Enaga's watchdog and file service never wait on a cart. Sound is rendered
   in Enaga's audio callback at 48 kHz.
 - `port/syscalls.c`: newlib's system calls on Enaga's file API (files, folders, the C heap, the log).
-- `tools/build_pico8.py`: compiles and links with Enaga's compiler, runtime, linker script and package format.
+- `tools/build_femto8.py`: compiles and links with Enaga's compiler, object cache, runtime, linker script and package
+  format.
 
 femto8 is MIT-licensed (`femto8/LICENSE`); PICO-8 is Lexaloffle's.

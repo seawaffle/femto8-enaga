@@ -15,7 +15,7 @@ void enaga_emulator_main(void)
         enaga_log("femto8: p8_init failed");
         return;
     }
-    mkdir(DEFAULT_CARTS_PATH, 0777);            /* refused by Enaga outside the app's folders: the card's owner makes it */
+    mkdir(enaga_carts_path(), 0777);            /* /FEMTO8 is the card's owner's to make: Enaga refuses it here */
     for (;;) {
         char file_name[PATH_MAX] = {0};
         if (browse_for_cart(file_name, sizeof(file_name)) < 0)

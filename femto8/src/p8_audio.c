@@ -270,7 +270,11 @@ int32_t audio_stat(int32_t index)
         int channel = index - 20;
         if (m_channels[channel].sound_mode == SOUNDMODE_NONE)
             return -1;
+#ifdef ENAGA
+        return m_channels[channel].sample;      /* the note, 0-31, as PICO-8 answers */
+#else
         return m_channels[channel].position;
+#endif
     }
     if (index >= 46 && index <= 49) {
         int channel = index - 46;
@@ -282,7 +286,11 @@ int32_t audio_stat(int32_t index)
         int channel = index - 50;
         if (m_channels[channel].sound_mode == SOUNDMODE_NONE)
             return -1;
+#ifdef ENAGA
+        return m_channels[channel].sample;      /* the note, 0-31, as PICO-8 answers */
+#else
         return m_channels[channel].position;
+#endif
     }
     if (index == 24 || index == 54) {
         bool any_music = false;
@@ -512,11 +520,27 @@ void render_sound(int waveform, int pitch, int volume, int position, int offset,
     }
 }
 
+#ifdef ENAGA
+int16_t (*m_stems)[STEM_SAMPLES];
+
+/* What the mix gained since `before`, modulo 2^16 as the mix itself adds up */
+static void take_stem(int stem, const int16_t *before, const int16_t *buffer, int total_samples)
+{
+    for (int i = 0; i < total_samples; i++)
+        m_stems[stem][i] = (int16_t)(buffer[i] - before[i]);
+}
+#endif
+
 void render_sounds(int16_t *buffer, int total_samples)
 {
     update_sound_queue();
 
     memset(buffer, 0, sizeof(int16_t) * total_samples);
+#ifdef ENAGA
+    int16_t before[STEM_SAMPLES];
+    if (m_stems)
+        memset(m_stems, 0, STEM_COUNT * sizeof(m_stems[0]));
+#endif
 
     // 0x5f2f == 1: audio engine is paused
     if (m_memory[MEMORY_AUDIO_PAUSE] == 1)
@@ -528,6 +552,10 @@ void render_sounds(int16_t *buffer, int total_samples)
 
         if ((channel->sound_mode == SOUNDMODE_MUSIC && m_music_enabled) || (channel->sound_mode == SOUNDMODE_SOUND && m_sound_enabled))
         {
+#ifdef ENAGA
+            if (m_stems)
+                memcpy(before, buffer, sizeof(int16_t) * total_samples);
+#endif
             // uint8_t editor_mode = m_memory[MEMORY_SFX + 68 * channel->sound_index + 64];
             uint8_t speed = m_memory[MEMORY_SFX + 68 * channel->sound_index + 64 + 1];
             // uint8_t loop_start = m_memory[MEMORY_SFX + 68 * channel->sound_index + 64 + 2];
@@ -609,6 +637,10 @@ void render_sounds(int16_t *buffer, int total_samples)
 
                 update_channel(channel);
             }
+#ifdef ENAGA
+            if (m_stems)
+                take_stem(i, before, buffer, total_samples);
+#endif
         }
     }
 
@@ -617,6 +649,8 @@ void render_sounds(int16_t *buffer, int total_samples)
 #ifdef ENAGA
     if (m_audio_busy)
         return;
+    if (m_stems)
+        memcpy(before, buffer, sizeof(int16_t) * total_samples);
 #endif
     for (int i = 0; i < total_samples; i++)
     {
@@ -656,6 +690,10 @@ void render_sounds(int16_t *buffer, int total_samples)
             m_pcm_dampen = 0;
         }
     }
+#ifdef ENAGA
+    if (m_stems)
+        take_stem(CHANNEL_COUNT, before, buffer, total_samples);
+#endif
 }
 
 void audio_pcm_write(unsigned address, unsigned length)

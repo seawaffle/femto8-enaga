@@ -4,11 +4,13 @@
 // Contexts: everything here but audio() is Enaga's main context, on either stack. audio() is the audio interrupt
 // and calls femto8's render_sounds, which takes no lock (femto8/src/p8_audio.c, ENAGA).
 #include <enaga/app.hpp>
+#include <initializer_list>
 
 #include "co.h"
 #include "enaga_port.h"
 
 extern "C" {
+#include "p8_audio.h"
 void render_sounds(int16_t *buffer, int total_samples);     // femto8/src/p8_audio.c: mono, SAMPLE_RATE = 48 kHz
 void port_files_sync(int all);                              // syscalls.c
 [[noreturn]] void _exit(int status);
@@ -29,7 +31,18 @@ uint8_t g_frame[ENAGA_SCREEN_W * ENAGA_SCREEN_H];
 uint32_t g_frames;
 uint16_t g_keys, g_pads_o, g_pads_x, g_latched;
 volatile uint32_t g_audio_on;
-char g_cartdata[ENAGA_FILE_PATH_MAX + 1];
+char g_cartdata[ENAGA_FILE_PATH_MAX + 1], g_carts[ENAGA_FILE_PATH_MAX + 1];
+uint32_t *g_stack;                              // femto8's stack, from its low end: kCanaryWords of kCanary first
+constexpr uint32_t kCanaryWords = 16, kCanary = 0x38504143u;
+
+static_assert(STEM_SAMPLES >= ENAGA_BLOCK_FRAMES && STEM_COUNT <= int(ENAGA_USB_OUTPUTS));
+
+void data_path(char *out, const char *name) {   // "<the app's data folder><name>"
+    unsigned n = 0;
+    for (const char *part : {enaga::host().file_data_folder(), name})
+        for (; *part && n < ENAGA_FILE_PATH_MAX; part++) out[n++] = *part;
+    out[n] = 0;
+}
 
 uint16_t key_button(int key) {
     switch (key) {
@@ -107,6 +120,7 @@ void enaga_read_buttons(uint16_t *buttons) {
 }
 
 const char *enaga_cartdata_path(void) { return g_cartdata; }
+const char *enaga_carts_path(void) { return g_carts; }
 void enaga_log(const char *text) { enaga::log(text); }
 void enaga_audio_run(int on) { g_audio_on = on ? 1u : 0u; }
 
@@ -142,16 +156,14 @@ int32_t enaga_file_make_folder(const char *path) { return enaga::host().file_mak
 void _exit(int) { enaga::fatal("femto8: exit"); }
 }
 
-class Pico8 : public enaga::App {
+class Femto8 : public enaga::App {
 public:
     bool init() override {
-        const char *folder = enaga::host().file_data_folder();
-        unsigned n = 0;
-        for (; folder[n] && n < sizeof(g_cartdata) - 7; n++) g_cartdata[n] = folder[n];
-        for (const char *p = "/CDATA"; *p; p++) g_cartdata[n++] = *p;
-        g_cartdata[n] = 0;
-        uint8_t *stack = new uint8_t[kStackBytes];
-        g_emulator.reg[11] = (uint32_t(uintptr_t(stack)) + kStackBytes - 8) & ~7u;   // B15, the stack pointer
+        data_path(g_cartdata, "/CDATA");
+        data_path(g_carts, "/CARTS");
+        g_stack = new uint32_t[kStackBytes / sizeof(uint32_t)];
+        for (uint32_t i = 0; i < kCanaryWords; i++) g_stack[i] = kCanary;
+        g_emulator.reg[11] = (uint32_t(uintptr_t(g_stack)) + kStackBytes - 8) & ~7u;   // B15, the stack pointer
         g_emulator.reg[12] = uint32_t(uintptr_t(&emulator_entry));                   // B3, where co_switch returns
         return true;
     }
@@ -162,6 +174,8 @@ public:
         co_switch(&g_main, &g_emulator);        // until femto8 yields
         uint32_t ran = enaga::ms() - g_yielded_ms;
         if (ran > enaga_longest_run_ms) enaga_longest_run_ms = ran;
+        for (uint32_t i = 0; i < kCanaryWords; i++)
+            if (g_stack[i] != kCanary) enaga::fatal("femto8 stack overflow");
         port_files_sync(0);
     }
 
@@ -190,12 +204,27 @@ public:
     void audio(const float *, float *out, uint32_t frames) override {
         int16_t mono[ENAGA_BLOCK_FRAMES];
         if (g_audio_on && frames <= ENAGA_BLOCK_FRAMES) {
+            // A computer recording Multitrack gets channels 0-3 on Outs 1-4 and the cart's PCM on Out 5
+            static int16_t stems[STEM_COUNT][STEM_SAMPLES];
+            m_stems = enaga::usb::outputs() ? stems : nullptr;
             render_sounds(mono, int(frames));
-            for (uint32_t i = 0; i < frames; i++) out[2 * i] = out[2 * i + 1] = float(mono[i]) * (1.0f / 32768.0f);
+            to_stereo(mono, out, frames);
+            if (m_stems) {
+                float pair[2 * ENAGA_BLOCK_FRAMES];
+                for (int i = 0; i < STEM_COUNT; i++) {
+                    to_stereo(stems[i], pair, frames);
+                    enaga::usb::send(i + 1, pair, frames);
+                }
+            }
         } else {
             for (uint32_t i = 0; i < 2 * frames; i++) out[i] = 0.0f;
         }
     }
+
+private:
+    static void to_stereo(const int16_t *mono, float *out, uint32_t frames) {
+        for (uint32_t i = 0; i < frames; i++) out[2 * i] = out[2 * i + 1] = float(mono[i]) * (1.0f / 32768.0f);
+    }
 };
 
-ENAGA_APP(Pico8)
+ENAGA_APP(Femto8)

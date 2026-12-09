@@ -1,0 +1,17 @@
+{
+  "enaga": "0.6.0",
+  "apps": [
+    {
+      "folder": "FEMTO8",
+      "name": "femto8",
+      "kind": "game",
+      "summary": "Plays PICO-8 carts (.p8, .p8.png) from the SD card, with sound. Bring your own carts.",
+      "description": "An open-source reimplementation of the PICO-8 fantasy console. Put carts in /FEMTO8 on the card, or in CARTS in the app's data folder, and pick one from the list. The arrow keys are the d-pad, OK and the lower row of pads are O, CLR and the upper row of pads are X, and F5 is the pause menu. The 16 colours are shown as greys. Recorded at high speed over USB, the cart's four sound channels are on Outs 1 to 4 and its PCM on Out 5. Comes with one small cart that shows the buttons and plays a tune. Not made or endorsed by Lexaloffle Games, who make PICO-8.",
+      "thumbnail": "docs/screen.png",
+      "licence": "MIT",
+      "files": [
+        {"path": "CARTS/welcome.p8", "asset": "welcome.p8", "source": "carts/welcome.p8"}
+      ]
+    }
+  ]
+}
