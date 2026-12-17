@@ -7,7 +7,7 @@ Builds the app (tools/build_femto8.py), puts it and the carts (*.p8 in carts/ an
 Enaga's firmware and runs for --ms milliseconds of the unit's time. --key presses an Enaga key (its number in
 <enaga/abi.h>, or up/down/left/right/ok/clr/f5) at a time, for 60 ms. --shot saves the screen at a time as
 build/emulate/shot-<ms>.png; the last screen is always saved as build/emulate/frame.png, the sound as audio.wav.
-Prints Enaga's log and state.
+Prints Enaga's log and state: the frames a second femto8 made and how many reached the screen.
 """
 import argparse
 import json
@@ -74,7 +74,7 @@ def main():
     def word(emu, name):                        # a 32-bit variable of the app
         return int.from_bytes(emu.cpu.read(symbols[name], 4), "little")
 
-    marks = []                                  # (ms, femto8's frames, ms slept) at each event
+    marks = []                                  # (ms, femto8's frames, ms slept, frames shown) at each event
     with enaga_emulate.Emulation(card_files=files, card_mib=16, keep_audio=True) as emu:
         from display import png             # the emulator's module, importable once Emulation has its path
         now, result = 0, None
@@ -82,7 +82,7 @@ def main():
             if at > now:
                 result = emu.run((at - now) * MS)
                 now = at
-                marks.append((now, word(emu, "m_frames"), word(emu, "enaga_idle_ms")))
+                marks.append((now, word(emu, "m_frames"), word(emu, "enaga_idle_ms"), word(emu, "enaga_shown_frames")))
                 if result["error"]:
                     break
             if kind == "key":
@@ -98,9 +98,10 @@ def main():
             (out / "audio.wav").write_bytes(wav)
         print(json.dumps({k: report[k] for k in ("app_status", "app_name", "crash_reason", "audio_overruns",
                                                  "audio_cycles_peak", "log")}, indent=1))
-        for (ms0, frames0, idle0), (ms1, frames1, idle1) in zip(marks, marks[1:]):
+        for (ms0, frames0, idle0, shown0), (ms1, frames1, idle1, shown1) in zip(marks, marks[1:]):
             if ms1 - ms0 >= 500 and frames1 >= frames0:
                 print(f"{ms0:6d}-{ms1:6d} ms: {(frames1 - frames0) * 1000 / (ms1 - ms0):5.1f} frames a second, "
+                      f"{(shown1 - shown0) * 1000 / (ms1 - ms0):5.1f} shown, "
                       f"{100 - (idle1 - idle0) * 100 / (ms1 - ms0):3.0f}% of the time busy")
         print(f"cart rate {word(emu, 'm_fps')}, audio peak {report['audio_cycles_peak'] / 4960:.1f}% of a block, "
               f"longest run without a yield {word(emu, 'enaga_longest_run_ms')} ms (the watchdog allows 1000)")

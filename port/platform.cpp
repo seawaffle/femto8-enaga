@@ -12,6 +12,7 @@
 extern "C" {
 #include "p8_audio.h"
 void render_sounds(int16_t *buffer, int total_samples);     // femto8/src/p8_audio.c: mono, SAMPLE_RATE = 48 kHz
+extern unsigned m_fps;                                      // femto8/src/p8_emu.c: the cart's frames a second
 void port_files_sync(int all);                              // syscalls.c
 [[noreturn]] void _exit(int status);
 }
@@ -28,7 +29,8 @@ co_context g_main, g_emulator;
 bool g_in_emulator;                             // the emulator's stack is the one running
 uint32_t g_yielded_ms;
 uint8_t g_frame[ENAGA_SCREEN_W * ENAGA_SCREEN_H];
-uint32_t g_frames;
+uint32_t g_frames, g_drawn;                     // frames femto8 finished; the last of them draw() showed
+unsigned g_draw_rate;                           // the frame_rate asked of Enaga
 uint16_t g_keys, g_pads_o, g_pads_x, g_latched;
 volatile uint32_t g_audio_on;
 char g_cartdata[ENAGA_FILE_PATH_MAX + 1], g_carts[ENAGA_FILE_PATH_MAX + 1];
@@ -107,8 +109,14 @@ void enaga_sleep_ms(unsigned ms) {
 }
 
 uint8_t *enaga_frame_begin(void) { return g_frame; }
+uint32_t enaga_shown_frames;                    // frames that reached the screen (tools/run_emulator.py)
 void enaga_frame_end(void) {
     g_frames++;
+    // draw() as often as the cart makes frames (Enaga's 20 a second, unless asked): a 30 frames a second cart
+    // otherwise shows 20, two in three, unevenly
+    unsigned rate = m_fps < ENAGA_FRAME_RATE ? ENAGA_FRAME_RATE
+                  : m_fps > ENAGA_FRAME_RATE_MAX ? ENAGA_FRAME_RATE_MAX : m_fps;
+    if (rate != g_draw_rate && enaga::system::frame_rate(int(rate)) == 0) g_draw_rate = rate;
     enaga_yield();
 }
 
@@ -180,8 +188,9 @@ public:
     }
 
     void draw(enaga::Canvas &canvas) override {
-        uint8_t *out = canvas.data();
-        for (unsigned i = 0; i < sizeof(g_frame); i++) out[i] = g_frame[i];
+        if (g_drawn != g_frames) enaga_shown_frames++;
+        g_drawn = g_frames;
+        __builtin_memcpy(canvas.data(), g_frame, sizeof(g_frame));
     }
 
     void stop() override { port_files_sync(1); }

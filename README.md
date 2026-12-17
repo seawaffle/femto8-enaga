@@ -11,16 +11,16 @@ from PICO-8. **[Download the latest release](https://github.com/seawaffle/femto8
 
 **Status:** runs on the SmplTrek emulator (smpltrek-re); not yet tried on a unit. On the emulated 372 MHz C6748,
 Celeste runs at its 30 frames a second using about 20% of the processor, and the heaviest cart tried (Desert
-Drift) holds 30 using about 55%. Enaga puts at most 20 frames a second on the screen, whatever the cart's rate. You
+Drift) holds 30 using about 55%. The screen shows every frame, at the cart's 30 or 60 a second. You
 need your own carts: `carts/` has only a welcome cart and femto8's test carts. Games are not included, as their
 authors' licences are not ours to pass on; put yours in `carts-local/` (not in git) and the emulator tools pick
 them up.
 
 ## Build
 
-Needs Enaga 0.6.0 or later, as a checkout with its compiler built or as the SDK with the toolchain unpacked in it
-(`../enaga` by default, or `$ENAGA`), curl and make. Apps built for Enaga 0.5.0 or earlier don't start on 0.6.0
-(`APP ABI MISMATCH`): build again. The build asks for `build_newlib.sh` again when Enaga's compiler has changed.
+Needs Enaga 1.0.0 or later, as a checkout with its compiler built or as the SDK with the toolchain unpacked in it
+(`../enaga` by default, or `$ENAGA`), curl and make. What it builds needs Enaga 1.0.0 or later on the unit (Enaga
+0.6.0 says `APP ENTRY FAILED`). The build asks for `build_newlib.sh` again when Enaga's compiler has changed.
 
 ```sh
 tools/build_newlib.sh                 # once, a few minutes: a C library for the C6748 into build/newlib
@@ -43,8 +43,9 @@ python3 -B tools/check_channels.py    # what a computer records over USB: the ch
 python3 -B tools/test_unit.py --emulator    # app and cart sent over USB, played; without --emulator, on a unit
 ```
 
-`run_emulator.py` prints Enaga's log, the frame rate and how busy the processor was, and saves screens and the
-sound under `build/emulate/`; `--profile MS` lists the functions the time goes to.
+`run_emulator.py` prints Enaga's log, the frame rate (made and shown) and how busy the processor was, and saves
+screens and the sound under `build/emulate/`; `--profile MS` lists the functions the time goes to. On a unit,
+`../enaga/enaga video femto8.mp4` records its screen and sound over USB into a video (Enaga's debug port guide).
 
 ## Publishing
 
@@ -58,8 +59,8 @@ attaches it to the GitHub release. The page lists it once the repository is publ
   `ENAGA_FAST_DRAW`, the shorter drawing paths).
 - `port/platform.cpp`: the Enaga app. femto8 keeps its blocking main loop, pause menu and dialogs: it runs on a
   stack of its own (`port/co.c`) and yields to Enaga's main loop once a frame, while it sleeps or waits for the
-  card, and from Lua's count hook, so Enaga's watchdog and file service never wait on a cart. Sound is rendered
-  in Enaga's audio callback at 48 kHz.
+  card, and from Lua's count hook, so Enaga's watchdog and file service never wait on a cart. Enaga draws at the
+  cart's rate (`frame_rate`). Sound is rendered in Enaga's audio callback at 48 kHz.
 - `port/syscalls.c`: newlib's system calls on Enaga's file API (files, folders, the C heap, the log).
 - `tools/build_femto8.py`: compiles and links with Enaga's compiler, object cache, runtime, linker script and package
   format.

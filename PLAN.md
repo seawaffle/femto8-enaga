@@ -20,7 +20,24 @@ build it, docs/guide.md how to use it. Enaga: ~/workspace/enaga (not modified). 
   and its stack is 256 KiB. port/co.c yields a whole pass, and has its own overflow check since 2026-12-09.
 - Enaga's USB Outs carry the four channels and the PCM apart (m_stems in p8_audio.c): differences of the mix, so they
   add up to it exactly; worked out only while a computer records Multitrack.
-- The manifest's "enaga" is 0.6.0: the first release with ABI 1.
+- The manifest's "enaga" is 1.0.0 (2026-12-16): frame_rate is new in it, so the build needs its SDK and the app its
+  firmware (0.6.0 says APP ENTRY FAILED). 1.0 freezes the interface for 1.x.
+- Draws follow the cart: frame_rate(m_fps), held to 20-60, asked in enaga_frame_end when it changes. 30 for a 30 frames
+  a second cart shows all of them on the emulator (60 would only add draws); the canvas is still painted every draw,
+  as the API asks.
+- newlib's memcpy/memset/memmove stay (Enaga's runtime ones stay local): 1.0's faster runtime memcpy and memset made no
+  difference to Desert Drift's load on the emulator, and the runtime's memmove is still a byte at a time.
+- Not on Enaga's Try page (WebAssembly): it builds only apps without a build script of their own or stack switching.
+- files::rename (1.0) is not wired to newlib's rename: nothing in femto8 renames.
+
+## Verified 2026-12-16, against Enaga 1.0.0 (a929a2a), on the emulator
+- Built unchanged with 1.0's SDK (newlib not rebuilt: same compiler). test_draw.py (24 scenes), check_channels.py,
+  test_unit.py --emulator and release.py (manifest with "documentation") pass; the carts in carts-local/ run as before.
+- Frames shown (run_emulator.py's "shown", new): Celeste and Desert Drift 30 of 30, Picad 62.5 of 62.5 (femto8's
+  16 ms frames), where Enaga drew 20. Desert Drift's load about 1 point more (55-60%).
+- Folders under the root open in the browser: card_path folds "//" (Enaga refuses an empty path part, and always
+  did), and p8_make_full_path joins "/" and a name as "/NAME".
+- Not done: the release workflow on a tag with the 1.0.0 SDK (its asset names are checked to exist).
 
 ## Verified 2026-12-09, against Enaga 0.6.0 (0b8f963), on the emulator
 - The APP.ENA of 2026-11-26 is ABI 0, which 0.6.0 refuses; the sources needed no change to run. Neither it nor the
@@ -45,7 +62,7 @@ build it, docs/guide.md how to use it. Enaga: ~/workspace/enaga (not modified). 
 - No frame over 16 KiB in femto8, the port or newlib (-Werror=frame-larger-than; build_newlib.sh reports).
 
 ## Not verified
-- A real unit. Pads as buttons (the emulator runs used keys). Enaga's menu opened over a cart, card removal
+- A real unit. Draws at 30 and 60 a second there (Enaga's docs: about 0.75 ms a simple frame). Pads as buttons (the emulator runs used keys). Enaga's menu opened over a cart, card removal
   mid-cart, switching the unit off in a cart (stop() saves open files: untested).
 - Carts beyond the ones named here; long sessions (heap growth); the 2 MiB Lua limit is whatever femto8 does.
 
@@ -70,9 +87,7 @@ build it, docs/guide.md how to use it. Enaga: ~/workspace/enaga (not modified). 
    number of samples, so high notes are out of tune (up to 72 cents, at 2093 Hz). Enaga's oscillators could replace
    p8_dsp.c's.
 
-## For Enaga (proposals, not done)
-- A faster draw rate for apps that ask: draw comes every 50 ms (kernel/main.c), so a 30 or 60 frames a second cart
-  shows 20, unevenly. A frame takes about 7 ms to send, by EDMA.
+## For Enaga (proposals, not done; the faster draw rate came in 1.0.0)
 - release_app.py and the Apps page's workflow for apps with a build of their own (tools/release.py here repeats it).
 - An optional libc for apps (or at least realloc, setjmp/longjmp, snprintf, strtod, qsort); the runtime's
   malloc is first-fit with a linear free list, and its memcpy/memset work a byte at a time.

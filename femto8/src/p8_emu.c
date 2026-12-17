@@ -1168,6 +1168,10 @@ int p8_make_full_path(char *ret, int ret_size, const char *dir_path, const char 
     } else if (file_name[0] == '/') {           /* a whole path, as the browser's other carts folder */
         if (strtcpy(ret, file_name, ret_size) == -1)
             return -1;
+    } else if (strcmp(dir_path, "/") == 0) {    /* "/ENAGA", not "//ENAGA" */
+        int written = snprintf(ret, ret_size, "/%s", file_name);
+        if (written < 0 || written >= ret_size)
+            return -1;
 #endif
     } else if (dir_path[0] == '\0' || strcmp(dir_path, ".") == 0) {
         if (strtcpy(ret, file_name, ret_size) == -1)

@@ -18,7 +18,7 @@ femto8 has only been run on the SmplTrek emulator so far, not on a real unit.
 
 ## What you need
 
-- A SmplTrek with **Enaga 0.6.0 or later** ([installing Enaga](https://github.com/seawaffle/enaga#installing)) and
+- A SmplTrek with **Enaga 1.0.0 or later** ([installing Enaga](https://github.com/seawaffle/enaga#installing)) and
   an SD card in it.
 - femto8 itself: `FEMTO8.ENA` from the [latest release](https://github.com/seawaffle/femto8-enaga/releases/latest), unless you
   install it from the browser. You can also [build it](../README.md#build).
@@ -30,7 +30,7 @@ Use any of these ways.
 
 ### From the browser
 
-On Enaga's [Apps page](https://seawaffle.github.io/enaga/apps/), in Chrome or Edge with the unit on USB, choose
+On Enaga's [Apps page](https://seawaffle.github.io/enaga/apps/), in Chrome, Edge or Firefox with the unit on USB, choose
 **Install** beside femto8. That also puts the welcome cart on the card and starts femto8. The page looks for new apps
 every six hours, so a new release takes a while to appear.
 
@@ -55,7 +55,8 @@ repository:
 
 The second command also starts femto8. The paths are those of a build; for the release, give the files you downloaded.
 
-To update femto8, whichever way you use, install the new version over the old one: carts and saved games stay.
+To update femto8, whichever way you use, install the new version over the old one: carts and saved games stay. The
+Apps page says when there is a newer femto8 than the one on the card, and its **Install** button becomes **Update**.
 
 ## Add carts
 
@@ -144,8 +145,6 @@ Together, Outs 1 to 5 add up to exactly what is on Main.
 
 - **Colours are greys.** The 16 colours become 16 greys by brightness, and some pairs look the same, such as red and
   dark grey.
-- **The screen shows up to 20 frames a second.** Carts run at their normal speed, 30 or 60 a second, but not every
-  frame is shown.
 - **Sound is simpler.** Looping sound effects, the phaser waveform, sound filters and music fades are missing, and
   high notes are a little out of tune.
 - **One player, with buttons only.** There is no second player, mouse or keyboard.
@@ -156,7 +155,8 @@ Together, Outs 1 to 5 add up to exactly what is on Main.
 
 | What you see | What to do |
 |---|---|
-| `APP ABI MISMATCH` in Enaga's menu | femto8 was built for another version of Enaga. Update Enaga to 0.6.0 or later, and femto8 to its [latest release](https://github.com/seawaffle/femto8-enaga/releases/latest). |
+| `FEMTO8 NEEDS NEWER ENAGA` in Enaga's menu (`APP ENTRY FAILED` on Enaga 0.6.0) | femto8 needs Enaga 1.0.0 or later: [update Enaga](https://github.com/seawaffle/enaga#installing). |
+| `FEMTO8 NEEDS AN UPDATE` in Enaga's menu (`APP ABI MISMATCH` on Enaga 0.6.0) | femto8 is older than your Enaga. Install its [latest release](https://github.com/seawaffle/femto8-enaga/releases/latest). |
 | femto8 isn't in Enaga's menu | Check that the file is exactly `/ENAGA/APPS/FEMTO8/APP.ENA`. |
 | The cart browser shows no carts | Check that they are in one of the [two folders](#add-carts). |
 | "could not load" | The file isn't a cart, or is damaged. Download the original `.p8` or `.p8.png` again. |

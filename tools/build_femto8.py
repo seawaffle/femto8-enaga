@@ -5,7 +5,7 @@
 
 Enaga's own tools/build_app.py builds an app without a C library. femto8 needs a libc, so this script compiles and
 links itself, with Enaga's compiler, object cache, app runtime, linker script, DSP library (for its float libm) and
-package format, taken from an Enaga checkout or SDK, 0.6.0 or later ($ENAGA, default ../enaga), and newlib from
+package format, taken from an Enaga checkout or SDK, 1.0.0 or later ($ENAGA, default ../enaga), and newlib from
 build/newlib (tools/build_newlib.sh). The app's name is enaga-app.json's.
 
 Flags are build_app.py's where the hardware asks for them: far data, no frame over 16 KiB, no VLAs or alloca

@@ -50,7 +50,7 @@ static int error_number(int32_t error)
     }
 }
 
-/* femto8's path as a card path: absolute, no trailing '/', "." and "" are the root */
+/* femto8's path as a card path: absolute, no trailing or doubled '/', "." and "" are the root */
 static int card_path(char *out, size_t size, const char *path)
 {
     while (path[0] == '.' && path[1] == '/')
@@ -68,8 +68,10 @@ static int card_path(char *out, size_t size, const char *path)
     char *p = out;
     if (!absolute)
         *p++ = '/';
-    memcpy(p, path, n);
-    p[n] = '\0';
+    for (size_t i = 0; i < n; i++)
+        if (path[i] != '/' || p == out || p[-1] != '/')    /* "//ENAGA" (the root's folders joined) is refused */
+            *p++ = path[i];
+    *p = '\0';
     return 0;
 }
 
